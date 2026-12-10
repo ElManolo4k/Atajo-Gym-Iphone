@@ -1,0 +1,65 @@
+{
+  "muscles": [
+    { "id": "pecho", "name": "Pecho" },
+    { "id": "espalda", "name": "Espalda" },
+    { "id": "hombro", "name": "Hombro" },
+    { "id": "biceps", "name": "Bíceps" },
+    { "id": "triceps", "name": "Tríceps" },
+    { "id": "antebrazos", "name": "Antebrazos"},
+    { "id": "cuadriceps", "name": "Cuádriceps" },
+    { "id": "isquios", "name": "Isquiotibiales" },
+    { "id": "pantorrilla", "name": "Pantorrilla" },
+    { "id": "aductores", "name": "Aductores"}
+  ],
+  "machines": [
+    { "id": "barra", "name": "Barra libre" },
+    { "id": "mancuernas", "name": "Mancuernas" },
+    { "id": "smith", "name": "Máquina Smith" },
+    { "id": "polea", "name": "Polea" },
+    { "id": "maquina-selectorizada", "name": "Máquina de placas" },
+    { "id": "maquina-discos", "name": "Máquina de discos" },
+    { "id": "peso-corporal", "name": "Peso corporal" }
+  ],
+  "exercises": [
+    { "id": "press-banca", "name": "Press de banca", "muscle": "pecho", "machines": ["barra", "mancuernas", "smith", "maquina-discos"] },
+    { "id": "press-inclinado", "name": "Press inclinado", "muscle": "pecho", "machines": ["barra", "mancuernas", "smith", "maquina-discos"] },
+    { "id": "aperturas", "name": "Aperturas", "muscle": "pecho", "machines": ["mancuernas", "polea", "maquina-selectorizada"] },
+    { "id": "fondos", "name": "Fondos", "muscle": "pecho", "machines": ["peso-corporal", "maquina-selectorizada"] },
+
+    { "id": "jalon-pecho", "name": "Jalón al pecho", "muscle": "espalda", "machines": ["polea", "maquina-discos"] },
+    { "id": "jalon-pecho-neutro", "name": "Jalón al pecho agarre neutro", "muscle": "espalda", "machines": ["polea", "maquina-discos"] },
+    { "id": "dominadas", "name": "Dominadas", "muscle": "espalda", "machines": ["peso-corporal", "maquina-selectorizada"] },
+    { "id": "remo", "name": "Remo", "muscle": "espalda", "machines": ["barra", "mancuernas", "polea", "maquina-discos"] },
+    { "id": "pull-over", "name": "Pull over", "muscle": "espalda", "machines": ["polea"] },
+
+    { "id": "press-militar", "name": "Press militar", "muscle": "hombro", "machines": ["barra", "mancuernas", "smith", "maquina-selectorizada"] },
+    { "id": "elevaciones-laterales", "name": "Elevaciones laterales", "muscle": "hombro", "machines": ["mancuernas", "polea", "maquina-selectorizada"] },
+    { "id": "elevaciones-frontales", "name": "Elevaciones frontales", "muscle": "hombro", "machines": ["mancuernas", "polea", "maquina-selectorizada"] },
+    { "id": "posterior", "name": "Posterior", "muscle": "hombro", "machines": ["mancuernas", "polea", "maquina-selectorizada"] },
+
+    { "id": "curl-biceps", "name": "Curl de bíceps", "muscle": "biceps", "machines": ["polea"] },
+    { "id": "curl-predicador", "name": "Curl Predicador", "muscle": "biceps", "machines": ["barra","maquina-selectorizada"] },
+    { "id": "curl-martillo", "name": "Curl martillo", "muscle": "biceps", "machines": ["mancuernas", "polea"] },
+    { "id": "curl-bayesian", "name": "Curl Bayesian", "muscle": "biceps", "machines": ["polea"] },
+
+    { "id": "extension-triceps", "name": "Extensión de tríceps en polea", "muscle": "triceps", "machines": ["polea"] },
+    { "id": "press-frances", "name": "Press francés", "muscle": "triceps", "machines": ["barra", "mancuernas"] },
+
+    { "id": "gatos", "name": "Gatos", "muscle": "antebrazos", "machines": ["polea"] },
+    { "id": "curl-prono", "name": "Curl Prono", "muscle": "antebrazos", "machines": ["polea"] },
+    { "id": "curl-muneca", "name": "Extensión de Muñeca", "muscle": "antebrazos", "machines": ["barra"] },
+    { "id": "curl-muneca-inverso", "name": "Extensión de Muñeca Inverso", "muscle": "antebrazos", "machines": ["barra"] },
+
+    { "id": "sentadilla", "name": "Sentadilla", "muscle": "cuadriceps", "machines": ["barra", "smith"] },
+    { "id": "prensa", "name": "Prensa", "muscle": "cuadriceps", "machines": ["maquina-discos", "maquina-selectorizada"] },
+    { "id": "extension-cuadriceps", "name": "Extensión de cuádriceps", "muscle": "cuadriceps", "machines": ["maquina-selectorizada", "maquina-discos"] },
+    { "id": "zancadas", "name": "Zancadas", "muscle": "cuadriceps", "machines": ["mancuernas", "barra", "smith"] },
+
+    { "id": "curl-femoral-sentado", "name": "Curl femoral sentado", "muscle": "isquios", "machines": ["maquina-selectorizada", "maquina-discos"] },
+    { "id": "curl-femoral-acostado", "name": "Curl femoral acostado", "muscle": "isquios", "machines": ["maquina-selectorizada", "maquina-discos"] },
+
+    { "id": "aductores-sentado", "name": "Aductores Sentado", "muscle": "aductores", "machines": ["maquina-discos"]},
+    { "id": "elevacion-talones", "name": "Elevación de talones", "muscle": "pantorrilla", "machines": ["maquina-selectorizada", "maquina-discos", "smith"] }
+
+  ]
+}

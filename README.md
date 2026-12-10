@@ -1,0 +1,78 @@
+# Atajo Gym iPhone
+
+Registro personal de entrenamientos de gimnasio desde un **Atajo de iPhone**, con backend serverless en AWS y reporte semanal en PDF.
+
+Eliges músculo, ejercicio y máquina, anotas peso y repeticiones (incluidos dropsets) y cada serie se guarda en DynamoDB. Uso personal: un solo usuario, autenticado con un token.
+
+## Estado
+
+| Task | Qué | Estado |
+|---|---|---|
+| 1 | Stack base, autenticación y catálogo (`GET /catalog`) | ✅ Desplegado |
+| 2 | Registrar serie (`POST /sets`) y borrar la última (`DELETE /sets/last`) | Pendiente |
+| 3 | Agregación semanal: volumen, PRs, comparación con la semana anterior | Pendiente |
+| 4 | Reporte PDF (`GET /reports/weekly`) | Pendiente |
+| 5 | Guía para armar el Atajo de iPhone | Pendiente |
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    A[Atajo iPhone] -->|Bearer token| B[API Gateway HTTP API]
+    B --> C[Lambda Node.js 22 ARM64]
+    C --> D[(DynamoDB on-demand)]
+    C --> E[SSM Parameter Store: token]
+```
+
+- **API Gateway HTTP API** con throttling, como freno de costos.
+- **Una Lambda** con un router mínimo (`src/handler.ts`).
+- **DynamoDB on-demand** con PITR, protección contra borrado y `RETAIN`.
+- **Token** guardado como `SecureString` en SSM; nunca en el código.
+- **AWS Budgets**: alerta por correo al 80% del gasto real y al 100% del proyectado (sin contar créditos).
+- Infraestructura con **AWS CDK** en TypeScript (`lib/stack.ts`).
+
+## Estructura
+
+```
+bin/app.ts          Entrada de CDK (lee .env)
+lib/stack.ts        Infraestructura
+src/handler.ts      Lambda: autenticación y rutas
+src/catalog.json    Músculos, máquinas y ejercicios
+test/               Tests con node:test
+```
+
+## Requisitos
+
+- Node.js 22+
+- AWS CLI v2 con un perfil SSO
+- Una cuenta de AWS con CDK bootstrap en `us-east-1`
+
+## Puesta en marcha
+
+1. Instala dependencias:
+   ```bash
+   npm install
+   ```
+2. Copia `.env.example` a `.env` y rellena tus valores. 
+3. Crea el token en SSM (guárdalo, lo usará el Atajo):
+   ```bash
+   TOKEN=$(openssl rand -hex 32); echo "$TOKEN"
+   aws ssm put-parameter --name /pr-controller/token --type SecureString --value "$TOKEN" --profile pr-controller
+   ```
+4. Bootstrap (una sola vez por cuenta y región) y despliegue:
+   ```bash
+   npx cdk bootstrap aws://<ACCOUNT_ID>/us-east-1 --profile pr-controller
+   npx cdk diff --profile pr-controller
+   npx cdk deploy --profile pr-controller
+   ```
+   La URL de la API sale como `ApiUrl`; guárdala en `.env` como `API_URL`.
+5. Confirma el correo de suscripción que envía AWS Budgets.
+
+
+Sin token o con uno incorrecto, la API responde `401`.
+
+## Catálogo
+
+`src/catalog.json` define músculos, máquinas y ejercicios. Los `id` deben ser únicos y no cambiar una vez registres series (las series guardan el `id`, no el nombre).
+
+
