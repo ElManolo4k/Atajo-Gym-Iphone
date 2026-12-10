@@ -9,7 +9,7 @@ Eliges músculo, ejercicio y máquina, anotas peso y repeticiones (incluidos dro
 | Task | Qué | Estado |
 |---|---|---|
 | 1 | Stack base, autenticación y catálogo (`GET /catalog`) | ✅ Desplegado |
-| 2 | Registrar serie (`POST /sets`) y borrar la última (`DELETE /sets/last`) | Pendiente |
+| 2 | Registrar serie (`POST /sets`) y borrar la última (`DELETE /sets/last`) | ✅ Desplegado |
 | 3 | Agregación semanal: volumen, PRs, comparación con la semana anterior | Pendiente |
 | 4 | Reporte PDF (`GET /reports/weekly`) | Pendiente |
 | 5 | Guía para armar el Atajo de iPhone | Pendiente |
@@ -37,8 +37,8 @@ flowchart LR
 bin/app.ts          Entrada de CDK (lee .env)
 lib/stack.ts        Infraestructura
 src/handler.ts      Lambda: autenticación y rutas
+src/sets.ts         Validación de series
 src/catalog.json    Músculos, máquinas y ejercicios
-test/               Tests con node:test
 ```
 
 ## Requisitos
@@ -69,7 +69,40 @@ test/               Tests con node:test
 5. Confirma el correo de suscripción que envía AWS Budgets.
 
 
-Sin token o con uno incorrecto, la API responde `401`.
+## API
+
+Todas las rutas requieren el header `Authorization: Bearer <token>`. Sin token o con uno incorrecto, la API responde `401`.
+
+| Método | Ruta | Qué hace | Respuestas |
+|---|---|---|---|
+| GET | `/catalog` | Devuelve músculos, máquinas y ejercicios | `200` |
+| POST | `/sets` | Registra una serie | `201` con la serie guardada, `400` si los datos no son válidos |
+| DELETE | `/sets/last` | Borra la serie más reciente | `200` con la serie borrada, `404` si no hay series |
+
+### Registrar una serie
+
+```json
+{
+  "exerciseId": "press-banca",
+  "machineId": "barra",
+  "type": "dropset",
+  "segments": [
+    { "weightKg": 60, "reps": 8 },
+    { "weightKg": 45, "reps": 6 }
+  ]
+}
+```
+
+- `exerciseId`: un ejercicio del catálogo.
+- `machineId`: una de las máquinas permitidas para ese ejercicio.
+- `type`: `normal`, `calentamiento` o `dropset`.
+- `segments`: `normal` y `calentamiento` llevan 1 segmento; `dropset` lleva de 2 a 10.
+- `weightKg`: número entre 0 y 1000 (0 para peso corporal).
+- `reps`: entero entre 1 y 200.
+
+Si algo no es válido, la respuesta `400` trae el motivo en `error`, por ejemplo `{"error":"machineId no válido para press-banca"}`.
+
+El músculo y la fecha (UTC) los agrega el servidor a partir del catálogo.
 
 ## Catálogo
 

@@ -1,9 +1,17 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DeleteCommand, DynamoDBDocumentClient, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import catalog from './catalog.json';
+import { muscleOf, validateSet, type SetItem } from './sets';
 
 type Result = APIGatewayProxyStructuredResultV2;
+// Solo lo que usa el handler; en los tests se pasa un falso.
+export type Db = Pick<DynamoDBDocumentClient, 'send'>;
+
+// shortcut: un solo usuario fijo; cambiar por el id del usuario si algún día hay multiusuario.
+const PK = 'USER#me';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest();
 
@@ -19,19 +27,66 @@ const json = (statusCode: number, body: unknown, headers: Record<string, string>
   body: JSON.stringify(body),
 });
 
-export async function route(event: APIGatewayProxyEventV2, expectedToken: string): Promise<Result> {
+function parseBody(event: APIGatewayProxyEventV2): unknown {
+  if (!event.body) return undefined;
+  const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+async function createSet(event: APIGatewayProxyEventV2, db: Db, table: string): Promise<Result> {
+  const result = validateSet(parseBody(event));
+  if (!result.ok) return json(400, { error: result.error });
+
+  const createdAt = new Date().toISOString();
+  const item: SetItem = {
+    PK,
+    SK: `SET#${createdAt}#${randomUUID().slice(0, 8)}`,
+    muscleId: muscleOf(result.value.exerciseId),
+    createdAt,
+    ...result.value,
+  };
+  await db.send(new PutCommand({ TableName: table, Item: item }));
+  return json(201, item);
+}
+
+async function deleteLastSet(db: Db, table: string): Promise<Result> {
+  const { Items } = await db.send(
+    new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :set)',
+      ExpressionAttributeValues: { ':pk': PK, ':set': 'SET#' },
+      ScanIndexForward: false,
+      Limit: 1,
+    }),
+  );
+  const last = Items?.[0];
+  if (!last) return json(404, { error: 'no hay series para borrar' });
+  await db.send(new DeleteCommand({ TableName: table, Key: { PK: last.PK, SK: last.SK } }));
+  return json(200, { deleted: last });
+}
+
+export async function route(event: APIGatewayProxyEventV2, expectedToken: string, db: Db, table: string): Promise<Result> {
   if (!isAuthorized(event.headers?.authorization, expectedToken)) {
     return json(401, { error: 'unauthorized' });
   }
   switch (`${event.requestContext.http.method} ${event.rawPath}`) {
     case 'GET /catalog':
       return json(200, catalog, { 'cache-control': 'max-age=300' });
+    case 'POST /sets':
+      return createSet(event, db, table);
+    case 'DELETE /sets/last':
+      return deleteLastSet(db, table);
     default:
       return json(404, { error: 'not found' });
   }
 }
 
 const ssm = new SSMClient({});
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 // shortcut: el token se cachea por contenedor; al rotarlo, los contenedores viejos aceptan el anterior hasta reciclarse (redeploy para forzar).
 let token: Promise<string> | undefined;
 
@@ -47,5 +102,5 @@ function loadToken(): Promise<string> {
 }
 
 export async function handler(event: APIGatewayProxyEventV2): Promise<Result> {
-  return route(event, await loadToken());
+  return route(event, await loadToken(), db, process.env.TABLE_NAME!);
 }
