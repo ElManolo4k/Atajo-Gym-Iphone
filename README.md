@@ -10,7 +10,7 @@ Eliges músculo, ejercicio y máquina, anotas peso y repeticiones (incluidos dro
 |---|---|---|
 | 1 | Stack base, autenticación y catálogo (`GET /catalog`) | ✅ Desplegado |
 | 2 | Registrar serie (`POST /sets`) y borrar la última (`DELETE /sets/last`) | ✅ Desplegado |
-| 3 | Agregación semanal: volumen, PRs, comparación con la semana anterior | Pendiente |
+| 3 | Agregación semanal: volumen, PRs, comparación con la semana anterior | ✅ Listo (lo usará el PDF) |
 | 4 | Reporte PDF (`GET /reports/weekly`) | Pendiente |
 | 5 | Guía para armar el Atajo de iPhone | Pendiente |
 
@@ -38,6 +38,7 @@ bin/app.ts          Entrada de CDK (lee .env)
 lib/stack.ts        Infraestructura
 src/handler.ts      Lambda: autenticación y rutas
 src/sets.ts         Validación de series
+src/report.ts       Cálculos del reporte semanal
 src/catalog.json    Músculos, máquinas y ejercicios
 ```
 
@@ -103,6 +104,22 @@ Todas las rutas requieren el header `Authorization: Bearer <token>`. Sin token o
 Si algo no es válido, la respuesta `400` trae el motivo en `error`, por ejemplo `{"error":"machineId no válido para press-banca"}`.
 
 El músculo y la fecha (UTC) los agrega el servidor a partir del catálogo.
+
+## Reporte semanal
+
+`src/report.ts` calcula, para una semana de lunes a domingo en la zona horaria configurada (`America/Bogota`):
+
+- **Sesiones por día**: cada serie con hora local, ejercicio, máquina, tipo, segmentos y si fue PR.
+- **Volumen por músculo** (peso × reps de todos los segmentos) y su cambio porcentual frente a la semana anterior.
+- **Totales** de series y volumen, también comparados con la semana anterior.
+- **PRs** de la semana, con la marca que superaste.
+
+Reglas:
+
+- Las series de `calentamiento` aparecen en la lista del día, pero no suman volumen ni cuentan para PRs.
+- Un PR se mide por ejercicio **y** máquina: más peso que tu mejor marca, o el mismo peso con más reps. En un dropset cuenta el segmento más pesado.
+- La primera vez que haces un ejercicio no es PR, porque no hay marca previa.
+- Si la semana anterior no tiene volumen, el cambio porcentual queda en `null`.
 
 ## Catálogo
 
