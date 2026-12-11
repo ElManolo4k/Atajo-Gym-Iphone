@@ -112,6 +112,22 @@ async function weeklyPdf(event: APIGatewayProxyEventV2, db: Db, table: string, t
   };
 }
 
+// El catálogo agrupado por nombres (músculo -> ejercicio -> máquina -> id) para que el Atajo
+// lo recorra con "Obtener valor del diccionario" en lugar de filtrar con bucles.
+const machineNames = new Map(catalog.machines.map((m) => [m.id, m.name]));
+export const menu = Object.fromEntries(
+  catalog.muscles
+    .map((m) => [
+      m.name,
+      Object.fromEntries(
+        catalog.exercises
+          .filter((e) => e.muscle === m.id)
+          .map((e) => [e.name, { exerciseId: e.id, machines: Object.fromEntries(e.machines.map((id) => [machineNames.get(id) ?? id, id])) }]),
+      ),
+    ] as const)
+    .filter(([, exercises]) => Object.keys(exercises).length > 0),
+);
+
 export async function route(event: APIGatewayProxyEventV2, expectedToken: string, db: Db, table: string, timeZone = 'America/Bogota'): Promise<Result> {
   if (!isAuthorized(event.headers?.authorization, expectedToken)) {
     return json(401, { error: 'unauthorized' });
@@ -119,6 +135,8 @@ export async function route(event: APIGatewayProxyEventV2, expectedToken: string
   switch (`${event.requestContext.http.method} ${event.rawPath}`) {
     case 'GET /catalog':
       return json(200, catalog, { 'cache-control': 'max-age=300' });
+    case 'GET /menu':
+      return json(200, menu, { 'cache-control': 'max-age=300' });
     case 'POST /sets':
       return createSet(event, db, table);
     case 'DELETE /sets/last':

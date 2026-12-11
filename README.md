@@ -4,15 +4,7 @@ Registro personal de entrenamientos de gimnasio desde un **Atajo de iPhone**, co
 
 Eliges músculo, ejercicio y máquina, anotas peso y repeticiones (incluidos dropsets) y cada serie se guarda en DynamoDB. Uso personal: un solo usuario, autenticado con un token.
 
-## Estado
 
-| Task | Qué | Estado |
-|---|---|---|
-| 1 | Stack base, autenticación y catálogo (`GET /catalog`) | ✅ Desplegado |
-| 2 | Registrar serie (`POST /sets`) y borrar la última (`DELETE /sets/last`) | ✅ Desplegado |
-| 3 | Agregación semanal: volumen, PRs, comparación con la semana anterior | ✅ Listo (lo usará el PDF) |
-| 4 | Reporte PDF (`GET /reports/weekly`) | ✅ Desplegado |
-| 5 | Guía para armar el Atajo de iPhone | Pendiente |
 
 ## Arquitectura
 
@@ -41,6 +33,7 @@ src/sets.ts         Validación de series
 src/report.ts       Cálculos del reporte semanal
 src/pdf.ts          Dibujo del PDF (pdf-lib)
 src/catalog.json    Músculos, máquinas y ejercicios
+docs/shortcut.md    Guía para armar el Atajo de iPhone
 ```
 
 ## Requisitos
@@ -69,6 +62,7 @@ src/catalog.json    Músculos, máquinas y ejercicios
    ```
    La URL de la API sale como `ApiUrl`; guárdala en `.env` como `API_URL`.
 5. Confirma el correo de suscripción que envía AWS Budgets.
+6. Arma el Atajo en el iPhone siguiendo [docs/shortcut.md](docs/shortcut.md).
 
 
 ## API
@@ -78,6 +72,7 @@ Todas las rutas requieren el header `Authorization: Bearer <token>`. Sin token o
 | Método | Ruta | Qué hace | Respuestas |
 |---|---|---|---|
 | GET | `/catalog` | Devuelve músculos, máquinas y ejercicios | `200` |
+| GET | `/menu` | El catálogo agrupado por nombres (músculo → ejercicio → máquina → id), para el Atajo | `200` |
 | POST | `/sets` | Registra una serie | `201` con la serie guardada, `400` si los datos no son válidos |
 | DELETE | `/sets/last` | Borra la serie más reciente | `200` con la serie borrada, `404` si no hay series |
 | GET | `/reports/weekly?week=YYYY-MM-DD` | Devuelve el reporte semanal en PDF | `200` con `application/pdf`, `400` si la fecha no es válida |
@@ -135,4 +130,8 @@ Reglas:
 
 `src/catalog.json` define músculos, máquinas y ejercicios. Los `id` deben ser únicos y no cambiar una vez registres series (las series guardan el `id`, no el nombre).
 
+Los **nombres** también deben ser únicos: los de músculos y máquinas, y los de ejercicios dentro de un mismo músculo. `/menu` usa los nombres como claves, así que dos iguales se pisarían. Después de editar el catálogo, despliega (`npx cdk deploy`) para que el Atajo vea los cambios.
 
+## Atajo
+
+Para crear el atajo revisar el archivo shorcut.md , es una guia detallada para crear el atajo 
