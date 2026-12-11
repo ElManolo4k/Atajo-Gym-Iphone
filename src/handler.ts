@@ -5,6 +5,8 @@ import { DeleteCommand, DynamoDBDocumentClient, PutCommand, QueryCommand } from 
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import catalog from './catalog.json';
 import { muscleOf, validateSet, type SetItem } from './sets';
+import { addDays, localDate, mondayOf, weeklyReport, type StoredSet } from './report';
+import { renderReportPdf } from './pdf';
 
 type Result = APIGatewayProxyStructuredResultV2;
 // Solo lo que usa el handler; en los tests se pasa un falso.
@@ -69,7 +71,48 @@ async function deleteLastSet(db: Db, table: string): Promise<Result> {
   return json(200, { deleted: last });
 }
 
-export async function route(event: APIGatewayProxyEventV2, expectedToken: string, db: Db, table: string): Promise<Result> {
+const isValidDate = (s: string) => {
+  const d = new Date(`${s}T00:00:00Z`);
+  // El round-trip descarta fechas que JS "corrige", como 2026-02-30.
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+};
+
+async function weeklyPdf(event: APIGatewayProxyEventV2, db: Db, table: string, timeZone: string): Promise<Result> {
+  const week = event.queryStringParameters?.week ?? localDate(new Date().toISOString(), timeZone);
+  if (!isValidDate(week)) return json(400, { error: 'week debe ser una fecha YYYY-MM-DD' });
+
+  // Todo el historial hasta el fin de la semana (los PRs comparan contra él). +2 días cubre el desfase UTC.
+  // shortcut: lee todo el historial; pasar a un resumen de PRs guardado si pasa de ~10k series.
+  const until = `SET#${addDays(mondayOf(week), 8)}`;
+  const sets: StoredSet[] = [];
+  let ExclusiveStartKey: Record<string, unknown> | undefined;
+  do {
+    const page = await db.send(
+      new QueryCommand({
+        TableName: table,
+        KeyConditionExpression: 'PK = :pk AND SK BETWEEN :from AND :until',
+        ExpressionAttributeValues: { ':pk': PK, ':from': 'SET#', ':until': until },
+        ExclusiveStartKey,
+      }),
+    );
+    sets.push(...((page.Items ?? []) as StoredSet[]));
+    ExclusiveStartKey = page.LastEvaluatedKey;
+  } while (ExclusiveStartKey);
+
+  const report = weeklyReport(sets, week, timeZone);
+  const pdf = await renderReportPdf(report);
+  return {
+    statusCode: 200,
+    headers: {
+      'content-type': 'application/pdf',
+      'content-disposition': `inline; filename="reporte-${report.weekStart}.pdf"`,
+    },
+    body: Buffer.from(pdf).toString('base64'),
+    isBase64Encoded: true,
+  };
+}
+
+export async function route(event: APIGatewayProxyEventV2, expectedToken: string, db: Db, table: string, timeZone = 'America/Bogota'): Promise<Result> {
   if (!isAuthorized(event.headers?.authorization, expectedToken)) {
     return json(401, { error: 'unauthorized' });
   }
@@ -80,6 +123,8 @@ export async function route(event: APIGatewayProxyEventV2, expectedToken: string
       return createSet(event, db, table);
     case 'DELETE /sets/last':
       return deleteLastSet(db, table);
+    case 'GET /reports/weekly':
+      return weeklyPdf(event, db, table, timeZone);
     default:
       return json(404, { error: 'not found' });
   }
@@ -102,5 +147,5 @@ function loadToken(): Promise<string> {
 }
 
 export async function handler(event: APIGatewayProxyEventV2): Promise<Result> {
-  return route(event, await loadToken(), db, process.env.TABLE_NAME!);
+  return route(event, await loadToken(), db, process.env.TABLE_NAME!, process.env.TIME_ZONE);
 }

@@ -11,7 +11,7 @@ Eliges músculo, ejercicio y máquina, anotas peso y repeticiones (incluidos dro
 | 1 | Stack base, autenticación y catálogo (`GET /catalog`) | ✅ Desplegado |
 | 2 | Registrar serie (`POST /sets`) y borrar la última (`DELETE /sets/last`) | ✅ Desplegado |
 | 3 | Agregación semanal: volumen, PRs, comparación con la semana anterior | ✅ Listo (lo usará el PDF) |
-| 4 | Reporte PDF (`GET /reports/weekly`) | Pendiente |
+| 4 | Reporte PDF (`GET /reports/weekly`) | ✅ Desplegado |
 | 5 | Guía para armar el Atajo de iPhone | Pendiente |
 
 ## Arquitectura
@@ -39,6 +39,7 @@ lib/stack.ts        Infraestructura
 src/handler.ts      Lambda: autenticación y rutas
 src/sets.ts         Validación de series
 src/report.ts       Cálculos del reporte semanal
+src/pdf.ts          Dibujo del PDF (pdf-lib)
 src/catalog.json    Músculos, máquinas y ejercicios
 ```
 
@@ -79,6 +80,7 @@ Todas las rutas requieren el header `Authorization: Bearer <token>`. Sin token o
 | GET | `/catalog` | Devuelve músculos, máquinas y ejercicios | `200` |
 | POST | `/sets` | Registra una serie | `201` con la serie guardada, `400` si los datos no son válidos |
 | DELETE | `/sets/last` | Borra la serie más reciente | `200` con la serie borrada, `404` si no hay series |
+| GET | `/reports/weekly?week=YYYY-MM-DD` | Devuelve el reporte semanal en PDF | `200` con `application/pdf`, `400` si la fecha no es válida |
 
 ### Registrar una serie
 
@@ -120,6 +122,14 @@ Reglas:
 - Un PR se mide por ejercicio **y** máquina: más peso que tu mejor marca, o el mismo peso con más reps. En un dropset cuenta el segmento más pesado.
 - La primera vez que haces un ejercicio no es PR, porque no hay marca previa.
 - Si la semana anterior no tiene volumen, el cambio porcentual queda en `null`.
+
+### PDF
+
+`GET /reports/weekly` arma el PDF con esos datos: encabezado con totales, barras de volumen por músculo (esta semana frente a la anterior), lista de PRs y sesiones día por día, con las series PR marcadas.
+
+- `week` acepta cualquier día; se usa la semana (lunes a domingo) que lo contiene.
+- Sin `week`, devuelve la semana actual.
+- El PDF se devuelve directo en la respuesta (`inline; filename="reporte-YYYY-MM-DD.pdf"`).
 
 ## Catálogo
 
